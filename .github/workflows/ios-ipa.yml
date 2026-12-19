@@ -13,7 +13,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Quellcode holen
@@ -36,7 +36,9 @@ jobs:
           npm ci 2>&1 | tee ../build.log
 
       - name: Xcode-Version zeigen
-        run: xcodebuild -version 2>&1 | tee -a build.log
+        run: |
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version 2>&1 | tee -a build.log
 
       - name: iOS-Projekt erzeugen
         working-directory: src
