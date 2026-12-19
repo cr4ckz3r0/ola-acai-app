@@ -5,49 +5,90 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
+env:
+  REPO: cr4ckz3r0/ola-acai-app
+
 jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - name: Quellcode holen
+        run: |
+          set -euo pipefail
+          mkdir -p src && cd src
+          curl -fsSL -o app.tgz "https://ola-acai.de/build/k3m9x2p7q4w1/app-src.txt"
+          tar xzf app.tgz
+          rm app.tgz
+          ls -la
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Abhängigkeiten installieren
-        run: npm ci
-
-      - name: iOS-Projekt erzeugen
-        run: npx expo prebuild -p ios --clean --no-install
-
-      - name: CocoaPods installieren
-        working-directory: ios
-        run: pod install
+        working-directory: src
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee ../build.log
 
       - name: Xcode-Version zeigen
-        run: xcodebuild -version
+        run: xcodebuild -version 2>&1 | tee -a build.log
+
+      - name: iOS-Projekt erzeugen
+        working-directory: src
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios --clean --no-install 2>&1 | tee -a ../build.log
+
+      - name: CocoaPods installieren
+        working-directory: src/ios
+        run: |
+          set -o pipefail
+          pod install 2>&1 | tee -a ../../build.log
 
       - name: Release-Build ohne Signierung
-        working-directory: ios
+        working-directory: src/ios
         run: |
+          set -o pipefail
           xcodebuild -workspace OLAACAI.xcworkspace -scheme OLAACAI \
             -configuration Release -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO \
-            build
+            build 2>&1 | tee -a ../../build.log
 
       - name: IPA verpacken
-        working-directory: ios
+        working-directory: src/ios
         run: |
+          set -euo pipefail
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/OLAACAI.app Payload/
-          zip -r ../OLA-ACAI.ipa Payload
-          ls -la ../OLA-ACAI.ipa
+          zip -r ../../OLA-ACAI.ipa Payload
+          ls -la ../../OLA-ACAI.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: OLA-ACAI-ipa
           path: OLA-ACAI.ipa
           if-no-files-found: error
+
+      - name: Release mit IPA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release delete ipa-latest --yes --cleanup-tag -R "$REPO" || true
+          gh release create ipa-latest OLA-ACAI.ipa -R "$REPO" \
+            --title "OLA AÇAÍ App – unsignierte IPA" \
+            --notes "Fertige IPA fürs jailbroken iPhone X: herunterladen, per AirDrop aufs iPhone, in Filza antippen → Installieren (AppSync Unified bzw. TrollStore). Bundle-ID de.olaacai.app, Name OLA AÇAÍ, Icon Tukan."
+
+      - name: Build-Log sichern
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f build.log ]; then tail -c 60000 build.log > build-log.txt; else echo "kein Log vorhanden" > build-log.txt; fi
+          gh release delete build-log --yes --cleanup-tag -R "$REPO" || true
+          gh release create build-log -R "$REPO" --title "Build-Log" --notes-file build-log.txt
