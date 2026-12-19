@@ -1,0 +1,53 @@
+name: iOS IPA bauen (unsigniert)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: iOS-Projekt erzeugen
+        run: npx expo prebuild -p ios --clean --no-install
+
+      - name: CocoaPods installieren
+        working-directory: ios
+        run: pod install
+
+      - name: Xcode-Version zeigen
+        run: xcodebuild -version
+
+      - name: Release-Build ohne Signierung
+        working-directory: ios
+        run: |
+          xcodebuild -workspace OLAACAI.xcworkspace -scheme OLAACAI \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: IPA verpacken
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/OLAACAI.app Payload/
+          zip -r ../OLA-ACAI.ipa Payload
+          ls -la ../OLA-ACAI.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OLA-ACAI-ipa
+          path: OLA-ACAI.ipa
+          if-no-files-found: error

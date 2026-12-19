@@ -1,25 +1,66 @@
 {
   "expo": {
-    "name": "ola-acai-app",
-    "slug": "ola-acai-app",
+    "name": "OLA AÇAÍ",
+    "slug": "ola-acai",
+    "scheme": "olaacai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "primaryColor": "#6C3184",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "de.olaacai.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "OLA AÇAÍ zeigt dir, ob du gerade im Laden bist.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "OLA AÇAÍ meldet sich, wenn du in der Nähe vom Laden oder am Bahnhof Dinslaken bist – nur wenn du die Standort-Hinweise in der App einschaltest."
+      }
     },
     "android": {
+      "package": "de.olaacai.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F5EEE2",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "POST_NOTIFICATIONS"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#6C3184"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "OLA AÇAÍ zeigt dir, ob du gerade im Laden bist.",
+          "locationAlwaysAndWhenInUsePermission": "OLA AÇAÍ meldet sich, wenn du in der Nähe vom Laden oder am Bahnhof Dinslaken bist – nur wenn du die Standort-Hinweise in der App einschaltest.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 235,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5EEE2"
+        }
+      ]
+    ]
   }
 }
