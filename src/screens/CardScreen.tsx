@@ -23,6 +23,22 @@ import { C, datumKurz, eur, S } from "../theme";
 
 const BETRAEGE = [1000, 2000, 2500, 5000, 10000];
 
+// Gutschein-Code: „OLA-“ ist fest vorgegeben, der Nutzer tippt nur die 12 Zeichen dahinter.
+// Erlaubt sind Ziffern 2–9 und Buchstaben außer I und O (wie beim Erzeugen im Backend).
+const GUTSCHEIN_ERLAUBT = /[^2-9A-HJ-NP-Z]/g;
+
+function gutscheinTeil(text: string) {
+  return text
+    .toUpperCase()
+    .replace(/^OLA[\s-]*/, "")
+    .replace(GUTSCHEIN_ERLAUBT, "")
+    .slice(0, 12);
+}
+
+function gutscheinFormatiert(teil: string) {
+  return teil.replace(/(.{4})(?=.)/g, "$1-");
+}
+
 export default function CardScreen({
   member,
   token,
@@ -111,7 +127,7 @@ export default function CardScreen({
     setCodeMeldung("");
     setCodeBusy(true);
     try {
-      const r = await api<{ message: string; member: Member }>("/api/app/giftcard/redeem", { method: "POST", body: { code: giftCode.trim() }, token });
+      const r = await api<{ message: string; member: Member }>("/api/app/giftcard/redeem", { method: "POST", body: { code: "OLA-" + gutscheinFormatiert(giftCode) }, token });
       setCodeMeldung(r.message);
       setGiftCode("");
       await onRefresh();
@@ -218,20 +234,25 @@ export default function CardScreen({
       <View style={st.codeBox}>
         <Text style={st.codeTitel}>Gutschein einlösen</Text>
         <View style={st.codeZeile}>
-          <TextInput
-            style={st.codeInput}
-            value={giftCode}
-            onChangeText={(v) => setGiftCode(v.toUpperCase())}
-            placeholder="OLA-XXXX-XXXX-XXXX"
-            placeholderTextColor="#A8969C"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            editable={!codeBusy}
-          />
-          <Pressable style={({ pressed }) => [st.codeBtn, pressed && st.gedrueckt]} onPress={gutscheinEinloesen} disabled={codeBusy || giftCode.trim().length < 10}>
+          <View style={st.codeFeld}>
+            <Text style={st.codePraefix}>OLA-</Text>
+            <TextInput
+              style={st.codeInput}
+              value={gutscheinFormatiert(giftCode)}
+              onChangeText={(v) => setGiftCode(gutscheinTeil(v))}
+              placeholder="XXXX-XXXX-XXXX"
+              placeholderTextColor="#A8969C"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoComplete="off"
+              editable={!codeBusy}
+            />
+          </View>
+          <Pressable style={({ pressed }) => [st.codeBtn, pressed && st.gedrueckt]} onPress={gutscheinEinloesen} disabled={codeBusy || giftCode.length < 12}>
             {codeBusy ? <ActivityIndicator color={C.white} /> : <Text style={st.codeBtnText}>Einlösen</Text>}
           </Pressable>
         </View>
+        <Text style={st.codeHinweis}>Einfach den Code nach „OLA-“ eintippen – die Bindestriche kommen automatisch.</Text>
         {codeMeldung ? <Text style={st.meldung}>{codeMeldung}</Text> : null}
       </View>
 
@@ -363,7 +384,10 @@ const st = StyleSheet.create({
   codeBox: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: S.lg, marginTop: S.md },
   codeTitel: { fontSize: 16, fontWeight: "800", color: C.ink, marginBottom: S.sm },
   codeZeile: { flexDirection: "row", gap: 8 },
-  codeInput: { flex: 1, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15, color: C.ink, letterSpacing: 1 },
+  codeFeld: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12 },
+  codePraefix: { fontSize: 15, fontWeight: "800", color: C.inkSoft, letterSpacing: 1 },
+  codeInput: { flex: 1, paddingVertical: 11, paddingLeft: 2, fontSize: 15, color: C.ink, letterSpacing: 1 },
+  codeHinweis: { fontSize: 12, lineHeight: 17, color: C.inkSoft, marginTop: 6 },
   codeBtn: { backgroundColor: C.acai, borderRadius: 10, paddingHorizontal: 16, justifyContent: "center", alignItems: "center", minWidth: 84 },
   codeBtnText: { color: C.white, fontWeight: "800", fontSize: 14 },
   meldung: { fontSize: 13, lineHeight: 19, color: C.inkSoft, marginTop: S.sm },
