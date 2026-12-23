@@ -2,6 +2,13 @@ import * as SecureStore from "expo-secure-store";
 
 export const API_BASE = "https://ola-acai.de";
 
+// Laden-Bestellpostfach (Cockpit/Brücke): Wenn gesetzt, geht jede Vorbestellung
+// zusätzlich (und zuerst) direkt an den Laden und klingelt dort auf dem Tablet.
+// Build-Zeit-Konfiguration über .env: EXPO_PUBLIC_BESTELL_URL / EXPO_PUBLIC_BESTELL_TOKEN
+export const BESTELL_URL = (process.env.EXPO_PUBLIC_BESTELL_URL || "").replace(/\/+$/, "");
+export const BESTELL_TOKEN = process.env.EXPO_PUBLIC_BESTELL_TOKEN || "";
+export const LADEN_AKTIV = BESTELL_URL.length > 0 && BESTELL_TOKEN.length > 0;
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -87,6 +94,38 @@ export type BestellAntwort = {
 };
 
 export type GutscheinAntwort = { id: number; code: string; amount_cents: number; status: string; mail: boolean; message: string };
+
+export type BestellWunsch = {
+  size: string;
+  ingredients: string[];
+  pickup_at: string | null;
+  payment_method: "applepay" | "tresen";
+  note: string;
+};
+
+// Schickt die Vorbestellung an das Laden-Bestellpostfach (Cockpit-Brücke).
+export async function bestellungAnLaden(wunsch: BestellWunsch, mitglied?: { name?: string | null; email?: string | null }): Promise<BestellAntwort> {
+  let res: Response;
+  try {
+    res = await fetch(BESTELL_URL + "/api/bridge/order", {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", "x-bridge-token": BESTELL_TOKEN },
+      body: JSON.stringify({ ...wunsch, member: { name: mitglied?.name || "", email: mitglied?.email || "" } }),
+    });
+  } catch {
+    throw new ApiError(0, "netzwerk", "Der Laden ist gerade nicht erreichbar. Bitte versuche es noch einmal.");
+  }
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    // keine JSON-Antwort
+  }
+  if (!res.ok || !data || data.ok === false) {
+    throw new ApiError(res.status, (data && data.error) || "fehler", (data && data.message) || "Die Bestellung konnte nicht an den Laden gesendet werden.");
+  }
+  return data as BestellAntwort;
+}
 
 export type Menue = {
   sizes: { slug: string; name: string; volume_ml: number; price_cents: number }[];

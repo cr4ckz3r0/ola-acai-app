@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { api, ApiError, BestellAntwort, Menue, Seite } from "../api";
+import { api, ApiError, BestellAntwort, bestellungAnLaden, LADEN_AKTIV, Menue, Seite } from "../api";
 import Logo from "../components/Logo";
 import { C, eur, S } from "../theme";
 
@@ -18,7 +18,7 @@ function zeitOptionen(): { label: string; iso: string | null }[] {
   return opts;
 }
 
-export default function OrderScreen({ token, onDone }: { token: string; onDone: () => void }) {
+export default function OrderScreen({ token, onDone, kunde }: { token: string; onDone: () => void; kunde?: { name?: string | null; email?: string | null } }) {
   const [menue, setMenue] = useState<Menue | null>(null);
   const [seite, setSeite] = useState<Seite | null>(null);
   const [fehler, setFehler] = useState("");
@@ -85,12 +85,17 @@ export default function OrderScreen({ token, onDone }: { token: string; onDone: 
     setBusy(true);
     setMeldung("");
     try {
-      const r = await api<BestellAntwort>("/api/app/order", {
-        method: "POST",
-        token,
-        body: { size: groesse.slug, ingredients: gewaehlt, pickup_at: pickup, payment_method: zahlung, note: notiz.trim() },
-      });
-      Alert.alert("Vorbestellung eingegangen", r.message);
+      const wunsch = { size: groesse.slug, ingredients: gewaehlt, pickup_at: pickup, payment_method: zahlung, note: notiz.trim() };
+      let antwort: BestellAntwort;
+      if (LADEN_AKTIV) {
+        // 1) Zuerst ans Laden-Bestellpostfach – dort klingelt die Bestellung sofort.
+        antwort = await bestellungAnLaden(wunsch, kunde);
+        // 2) Zusätzlich ins OLA-Backend (Punkte/Historie) – Fehler hier blockiert die Bestellung nicht.
+        api<BestellAntwort>("/api/app/order", { method: "POST", token, body: wunsch }).catch(() => {});
+      } else {
+        antwort = await api<BestellAntwort>("/api/app/order", { method: "POST", token, body: wunsch });
+      }
+      Alert.alert("Vorbestellung eingegangen", antwort.message);
       setGewaehlt([]);
       setNotiz("");
       setPickup(null);

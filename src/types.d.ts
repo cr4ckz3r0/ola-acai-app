@@ -1,3 +1,5 @@
+declare const process: { env: Record<string, string | undefined> };
+
 declare module "qrcode-generator" {
   type QRCode = {
     addData(data: string, mode?: string): void;

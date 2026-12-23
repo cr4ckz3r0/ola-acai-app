@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
+import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
@@ -58,9 +59,16 @@ export function notificationsBereit(): boolean {
   return Platform.OS !== "web";
 }
 
-export async function pushEinrichten(vorhandenesToken: string | null): Promise<string | null> {
+export async function pushEinrichten(authToken: string | null): Promise<string | null> {
   if (Platform.OS === "web") return null;
   try {
+    if (Platform.OS === "android") {
+      // Der Kanal muss vor der Berechtigungsabfrage angelegt sein, sonst erscheint der Dialog unter Android 13+ nicht.
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "OLA AÇAÍ",
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
     const { status } = await Notifications.getPermissionsAsync();
     let granted = status === "granted";
     if (!granted) {
@@ -68,21 +76,44 @@ export async function pushEinrichten(vorhandenesToken: string | null): Promise<s
       granted = req.status === "granted";
     }
     if (!granted) return null;
-    if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync("default", {
-        name: "OLA AÇAÍ",
-        importance: Notifications.AndroidImportance.HIGH,
-      });
-    }
     const projectId = (Constants as any).expoConfig?.extra?.eas?.projectId ?? (Constants as any).easConfig?.projectId;
     if (!projectId) return null;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    if (token && token !== vorhandenesToken) {
-      await api("/api/app/push-token", { method: "POST", body: { token, platform: Platform.OS }, token: vorhandenesToken });
+    if (token) {
+      await api("/api/app/push-token", { method: "POST", body: { token, platform: Platform.OS }, token: authToken });
     }
     return token;
   } catch {
     return null;
+  }
+}
+
+// Standort nur während der Nutzung der App (für „Du bist im Laden“). „Immer“ wird erst bei den Standort-Hinweisen gefragt.
+export async function standortBerechtigungAnfragen(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    const r = await Location.requestForegroundPermissionsAsync();
+    return r.status === "granted";
+  } catch {
+    return false;
+  }
+}
+
+const BERECHTIGUNGEN_KEY = "ola_acai_berechtigungen_erledigt";
+
+export async function startBerechtigungenErledigt(): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(BERECHTIGUNGEN_KEY)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function startBerechtigungenMerken(): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(BERECHTIGUNGEN_KEY, "1");
+  } catch {
+    // Dann erscheint der Schritt beim nächsten Start noch einmal.
   }
 }
 
@@ -120,7 +151,7 @@ export async function imLadenBereich(): Promise<boolean> {
   try {
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== "granted") return false;
-    const pos = await Location.getLastKnownPositionAsync();
+    const pos = await Location.getLastKnownPositionAsync({ maxAge: 15 * 60 * 1000 });
     if (!pos) return false;
     const laden = ORTE[0];
     const dLat = (pos.coords.latitude - laden.lat) * 111320;

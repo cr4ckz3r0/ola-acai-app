@@ -5,8 +5,9 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import Svg, { Circle, Path } from "react-native-svg";
 import { api, ApiError, Member, tokenLaden, tokenLoeschen } from "./src/api";
-import { imLadenBereich } from "./src/notify";
+import { imLadenBereich, startBerechtigungenErledigt } from "./src/notify";
 import AuthScreen from "./src/screens/AuthScreen";
+import BerechtigungenScreen from "./src/screens/BerechtigungenScreen";
 import CardScreen from "./src/screens/CardScreen";
 import OrderScreen from "./src/screens/OrderScreen";
 import StoreScreen from "./src/screens/StoreScreen";
@@ -92,13 +93,10 @@ function Haupt({ token, member, setMember, onLogout, onDeleted }: {
   useEffect(() => {
     aktualisieren();
     const pruefen = async () => {
-      if (!member.einwilligung.standort) {
-        setImLaden(false);
-        return;
-      }
+      // Standort „Beim Verwenden“ genügt für den Laden-Hinweis; die Server-Einwilligung braucht es nur für Standort-Hinweise im Hintergrund.
       const da = await imLadenBereich();
       setImLaden(da);
-      if (da && Date.now() - lastPresence.current > 30 * 60 * 1000) {
+      if (da && member.einwilligung.standort && Date.now() - lastPresence.current > 30 * 60 * 1000) {
         lastPresence.current = Date.now();
         api("/api/app/presence", { method: "POST", body: { source: "geofence" }, token }).catch(() => {});
       }
@@ -118,7 +116,7 @@ function Haupt({ token, member, setMember, onLogout, onDeleted }: {
     <View style={st.flex}>
       <View style={st.inhalt}>
         {tab === "card" ? <CardScreen member={member} token={token} onRefresh={aktualisieren} imLaden={imLaden} /> : null}
-        {tab === "order" ? <OrderScreen token={token} onDone={aktualisieren} /> : null}
+        {tab === "order" ? <OrderScreen token={token} onDone={aktualisieren} kunde={{ name: member.email || member.phone || undefined, email: member.email || undefined }} /> : null}
         {tab === "news" ? <NewsScreen /> : null}
         {tab === "laden" ? <StoreScreen /> : null}
         {tab === "konto" ? (
@@ -148,12 +146,15 @@ function Haupt({ token, member, setMember, onLogout, onDeleted }: {
 }
 
 function AppInhalt({ onBereit }: { onBereit: () => void }) {
-  const [zustand, setZustand] = useState<"laden" | "anmelden" | "bereit">("laden");
+  const [zustand, setZustand] = useState<"laden" | "anmelden" | "berechtigungen" | "bereit">("laden");
+  const [erledigt, setErledigt] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [member, setMember] = useState<Member | null>(null);
 
   useEffect(() => {
     (async () => {
+      const flag = await startBerechtigungenErledigt();
+      setErledigt(flag);
       const t = await tokenLaden();
       if (!t) {
         setZustand("anmelden");
@@ -163,7 +164,7 @@ function AppInhalt({ onBereit }: { onBereit: () => void }) {
         const r = await api<{ member: Member }>("/api/app/me", { token: t });
         setToken(t);
         setMember(r.member);
-        setZustand("bereit");
+        setZustand(flag ? "bereit" : "berechtigungen");
       } catch {
         await tokenLoeschen();
         setZustand("anmelden");
@@ -198,6 +199,17 @@ function AppInhalt({ onBereit }: { onBereit: () => void }) {
         onLogin={(t, m) => {
           setToken(t);
           setMember(m);
+          setZustand(erledigt ? "bereit" : "berechtigungen");
+        }}
+      />
+    );
+  }
+  if (zustand === "berechtigungen") {
+    return (
+      <BerechtigungenScreen
+        token={token}
+        onFertig={() => {
+          setErledigt(true);
           setZustand("bereit");
         }}
       />

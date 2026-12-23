@@ -14,7 +14,12 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "OLA AÇAÍ zeigt dir, ob du gerade im Laden bist.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "OLA AÇAÍ meldet sich, wenn du in der Nähe vom Laden oder am Bahnhof Dinslaken bist – nur wenn du die Standort-Hinweise in der App einschaltest."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "OLA AÇAÍ meldet sich, wenn du in der Nähe vom Laden oder am Bahnhof Dinslaken bist – nur wenn du die Standort-Hinweise in der App einschaltest.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "OLA AÇAÍ verbindet sich mit dem Laden-Bestellpostfach im WLAN, damit deine Vorbestellung sofort im Laden ankommt."
       }
     },
     "android": {

@@ -34,7 +34,14 @@ export default function AccountScreen({
         }
       }
       if (!wert && feld === "standort") await geofencesStoppen();
-      if (wert && feld === "push") await pushEinrichten(null);
+      if (wert && feld === "push") {
+        const pushToken = await pushEinrichten(token);
+        if (!pushToken) {
+          setHinweis("Für Push-Nachrichten braucht die App die Benachrichtigungs-Berechtigung. Bitte in den iPhone-/Android-Einstellungen erlauben.");
+          setBusy(null);
+          return;
+        }
+      }
       const r = await api<{ member: Member }>("/api/app/consent", { method: "POST", body: { [feld]: wert }, token });
       onMember(r.member);
     } catch (e) {
