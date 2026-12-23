@@ -51,6 +51,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#170912"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ]
   }
