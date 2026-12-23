@@ -92,3 +92,4 @@ jobs:
           if [ -f build.log ]; then tail -c 60000 build.log > build-log.txt; else echo "kein Log vorhanden" > build-log.txt; fi
           gh release delete build-log --yes --cleanup-tag -R "$REPO" || true
           gh release create build-log -R "$REPO" --title "Build-Log" --notes-file build-log.txt
+# Build-Trigger: Laden-Bestellpostfach aktiv
