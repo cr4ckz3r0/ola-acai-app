@@ -57,11 +57,13 @@ export type Bestellung = {
   total_cents: number;
   payable_cents?: number;
   items_summary?: string | null;
+  customer_name?: string | null;
   app_items?: {
     size?: AppGroesse;
     extras?: AppExtra[];
     promo?: string | null;
     member_name?: string | null;
+    member_email?: string | null;
   };
 };
 

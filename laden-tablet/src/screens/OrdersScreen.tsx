@@ -206,6 +206,15 @@ export default function OrdersScreen({ cockpitUrl, bridgeToken }: Props) {
   );
 }
 
+function vonWem(o: Bestellung): string {
+  const app = o.app_items || {};
+  const teile: string[] = [];
+  if (app.member_name) teile.push(app.member_name);
+  if (app.member_email && app.member_email !== app.member_name) teile.push(app.member_email);
+  if (!teile.length && o.customer_name && o.customer_name !== "Laufkund:in") teile.push(o.customer_name);
+  return teile.length ? teile.join(" · ") : "Gast (nicht angemeldet)";
+}
+
 function BestellKarte({ o, frisch, busy, onStatus }: { o: Bestellung; frisch: boolean; busy: boolean; onStatus: (status: string) => void }) {
   const app = o.app_items || {};
   const extras = app.extras || [];
@@ -222,11 +231,9 @@ function BestellKarte({ o, frisch, busy, onStatus }: { o: Bestellung; frisch: bo
       <Text style={[st.abholung, o.pickup_at ? { color: C.goldSoft } : { color: C.greenSoft }]}>
         {o.pickup_at ? `Abholung um ${uhr(o.pickup_at)} Uhr` : "Abholung: so schnell wie möglich"}
       </Text>
-      {app.member_name ? (
-        <Text style={st.gast}>
-          Gast: <Text style={st.gastFett}>{app.member_name}</Text>
-        </Text>
-      ) : null}
+      <Text style={st.gast}>
+        Von: <Text style={st.gastFett}>{vonWem(o)}</Text>
+      </Text>
       <View style={st.posten}>
         <View style={st.postenZeile}>
           <Text style={st.groesse}>{posten}</Text>
