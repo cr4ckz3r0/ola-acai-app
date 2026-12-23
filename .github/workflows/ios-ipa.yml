@@ -12,10 +12,10 @@ permissions:
 
 env:
   REPO: cr4ckz3r0/ola-acai-app
-  # Laden-Bestellpostfach (optional): in GitHub unter Settings → Secrets and variables → Actions → Variables anlegen.
-  # Ohne diese Variablen bleibt die Brücke aus und die App nutzt nur ola-acai.de wie bisher.
-  EXPO_PUBLIC_BESTELL_URL: ${{ vars.EXPO_PUBLIC_BESTELL_URL || 'http://MacBook-Pro-von-Leonardo.local:8787' }}
-  EXPO_PUBLIC_BESTELL_TOKEN: ${{ vars.EXPO_PUBLIC_BESTELL_TOKEN || 'UjQH1R-ye_Nh5WU3c0o5XIM7O0WS2ZvT' }}
+  # Laden-Bestellpostfach: öffentlich über Cloudflare-Tunnel (HTTPS, auch außerhalb des Laden-WLANs).
+  # Der Zugriff ist durch den Laden-Schlüssel (X-Bridge-Token) geschützt.
+  EXPO_PUBLIC_BESTELL_URL: 'https://laden.ola-acai.de'
+  EXPO_PUBLIC_BESTELL_TOKEN: 'UjQH1R-ye_Nh5WU3c0o5XIM7O0WS2ZvT'
 
 jobs:
   build:
