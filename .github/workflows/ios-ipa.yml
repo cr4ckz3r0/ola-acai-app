@@ -34,9 +34,11 @@ jobs:
           set -o pipefail
           npm ci 2>&1 | tee build.log
 
-      - name: Xcode-Version zeigen
+      - name: Neuestes Xcode 26 waehlen
         run: |
-          ls /Applications | grep -i xcode || true
+          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcode-select -p
           xcodebuild -version 2>&1 | tee -a build.log
 
       - name: iOS-Projekt erzeugen
