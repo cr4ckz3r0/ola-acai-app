@@ -19,7 +19,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 60
     steps:
       - name: Quellcode holen
@@ -92,4 +92,4 @@ jobs:
           if [ -f build.log ]; then tail -c 60000 build.log > build-log.txt; else echo "kein Log vorhanden" > build-log.txt; fi
           gh release delete build-log --yes --cleanup-tag -R "$REPO" || true
           gh release create build-log -R "$REPO" --title "Build-Log" --notes-file build-log.txt
-# Build-Trigger: Laden-Bestellpostfach aktiv (Retry macos-15)
+# Build-Trigger: Laden-Bestellpostfach aktiv (Retry macos-14)
