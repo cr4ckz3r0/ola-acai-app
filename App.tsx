@@ -11,7 +11,6 @@ import CardScreen from "./src/screens/CardScreen";
 import OrderScreen from "./src/screens/OrderScreen";
 import StoreScreen from "./src/screens/StoreScreen";
 import NewsScreen from "./src/screens/NewsScreen";
-import GameScreen from "./src/screens/GameScreen";
 import AccountScreen from "./src/screens/AccountScreen";
 import Logo from "./src/components/Logo";
 import { C, S } from "./src/theme";
@@ -20,7 +19,7 @@ import { C, S } from "./src/theme";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ duration: 300, fade: true });
 
-type Tab = "card" | "order" | "game" | "news" | "laden" | "konto";
+type Tab = "card" | "order" | "news" | "laden" | "konto";
 
 function Icon({ tab, farbe }: { tab: Tab; farbe: string }) {
   const p = { fill: "none", stroke: farbe, strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -36,12 +35,6 @@ function Icon({ tab, farbe }: { tab: Tab; farbe: string }) {
         <>
           <Path d="M4 12h16a8 8 0 0 1-16 0z" {...p} />
           <Path d="M9 8.5c0-1.4 1-1.9 1-3M13 8.5c0-1.4 1-1.9 1-3" {...p} />
-        </>
-      ) : null}
-      {tab === "game" ? (
-        <>
-          <Path d="M4 13h16a8 8 0 0 1-16 0z" {...p} />
-          <Path d="M12 3.4l1.25 2.55 2.8.4-2.03 1.98.48 2.8L12 9.8l-2.5 1.33.48-2.8L7.95 6.35l2.8-.4z" {...p} />
         </>
       ) : null}
       {tab === "news" ? (
@@ -69,7 +62,6 @@ function Icon({ tab, farbe }: { tab: Tab; farbe: string }) {
 const TABS: { key: Tab; label: string }[] = [
   { key: "card", label: "My Card" },
   { key: "order", label: "Bestellen" },
-  { key: "game", label: "Bowl Rush" },
   { key: "news", label: "News" },
   { key: "laden", label: "Laden" },
   { key: "konto", label: "Konto" },
@@ -127,7 +119,6 @@ function Haupt({ token, member, setMember, onLogout, onDeleted }: {
       <View style={st.inhalt}>
         {tab === "card" ? <CardScreen member={member} token={token} onRefresh={aktualisieren} imLaden={imLaden} /> : null}
         {tab === "order" ? <OrderScreen token={token} onDone={aktualisieren} /> : null}
-        {tab === "game" ? <GameScreen /> : null}
         {tab === "news" ? <NewsScreen /> : null}
         {tab === "laden" ? <StoreScreen /> : null}
         {tab === "konto" ? (
