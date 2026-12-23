@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "OLA Laden",
+    "slug": "ola-laden",
+    "scheme": "olaladen",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "primaryColor": "#6C3184",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "de.olaacai.laden",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "OLA Laden braucht die Kamera, um die Stempel-QR-Codes der Gäste zu scannen."
+      }
+    },
+    "android": {
+      "package": "de.olaacai.laden",
+      "usesCleartextTraffic": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#170912",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "OLA Laden braucht die Kamera, um die Stempel-QR-Codes der Gäste zu scannen."
+        }
+      ],
+      "expo-secure-store",
+      "expo-audio",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#170912"
+        }
+      ]
+    ]
+  }
+}
