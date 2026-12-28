@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ForwardRefExoticComponent } from "react";
 import {
   Animated,
+  AppState,
   Easing,
   Image,
   Linking,
@@ -66,7 +67,19 @@ function AppInhalt() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [scanSeite, setScanSeite] = useState<ScanSeite>("geschlossen");
   const scanFertig = useRef(false);
-  const [cameraPerm, requestCameraPerm] = useCameraPermissions();
+  const [cameraPerm, requestCameraPerm, getCameraPerm] = useCameraPermissions();
+
+  // Nach Rückkehr aus den iOS-Einstellungen den Kamerazugriff neu prüfen:
+  // Wurde er dort erlaubt, öffnet sich der Scanner sofort weiter.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (zustand) => {
+      if (zustand !== "active") return;
+      getCameraPerm().then((antwort) => {
+        if (antwort.granted) setScanSeite((seite) => (seite === "verweigert" ? "kamera" : seite));
+      }).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [getCameraPerm]);
 
   const splashLauf = useRef(new Animated.Value(0)).current;
   const scanLinie = useRef(new Animated.Value(0)).current;

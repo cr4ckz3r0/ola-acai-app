@@ -41,7 +41,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Bonlito braucht die Kamera, um QR-Codes von Cafés zu scannen."
+          "cameraPermission": "Bonlito braucht die Kamera, um QR-Codes von Cafés zu scannen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ]
