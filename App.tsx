@@ -1,8 +1,11 @@
-import { useCallback, useRef, useState, type ForwardRefExoticComponent } from "react";
+import { useCallback, useEffect, useRef, useState, type ForwardRefExoticComponent } from "react";
 import {
-  ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
   Linking,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +15,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView as WebViewBasis } from "react-native-webview";
+import { farben, raum, schrift } from "./theme";
 
 // Die mitgelieferten v14-Typen kollidieren mit React 19 (WebViewProps & undefined = never);
 // zur Laufzeit ist WebView ein normales ForwardRef-Bauteil.
@@ -52,6 +56,8 @@ true;
 
 type ScanSeite = "geschlossen" | "kamera" | "verweigert";
 
+const SCAN_RAHMEN = 220;
+
 function AppInhalt() {
   const insets = useSafeAreaInsets();
   const webRef = useRef<WebViewHandle>(null);
@@ -61,6 +67,41 @@ function AppInhalt() {
   const [scanSeite, setScanSeite] = useState<ScanSeite>("geschlossen");
   const scanFertig = useRef(false);
   const [cameraPerm, requestCameraPerm] = useCameraPermissions();
+
+  const splashLauf = useRef(new Animated.Value(0)).current;
+  const scanLinie = useRef(new Animated.Value(0)).current;
+
+  // Marken-Splash: dünner Balken läuft ruhig hin und her, bis die Seite geladen ist.
+  const splashSichtbar = laden && !fehler;
+  useEffect(() => {
+    if (!splashSichtbar) return;
+    splashLauf.setValue(0);
+    const loop = Animated.loop(
+      Animated.timing(splashLauf, {
+        toValue: 1,
+        duration: 1300,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [splashSichtbar, splashLauf]);
+
+  // Scanner-Linie fährt im Rahmen auf und ab.
+  const scanAktiv = scanSeite !== "geschlossen";
+  useEffect(() => {
+    if (!scanAktiv) return;
+    scanLinie.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanLinie, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(scanLinie, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scanAktiv, scanLinie]);
 
   const neuLaden = useCallback(() => {
     setFehler(null);
@@ -97,14 +138,17 @@ function AppInhalt() {
     );
   }, []);
 
+  const balkenX = splashLauf.interpolate({ inputRange: [0, 1], outputRange: [-96, 138] });
+  const linieY = scanLinie.interpolate({ inputRange: [0, 1], outputRange: [0, SCAN_RAHMEN - 31] });
+
   return (
-    <View style={styles.wurzel}>
+    <View style={stile.wurzel}>
       <StatusBar style={scanSeite !== "geschlossen" ? "light" : "dark"} />
       <WebView
         key={urlIndex}
         ref={webRef}
         source={{ uri: URLS[urlIndex] }}
-        style={styles.webview}
+        style={stile.webview}
         contentInsetAdjustmentBehavior="never"
         allowsBackForwardNavigationGestures={false}
         pullToRefreshEnabled
@@ -138,28 +182,45 @@ function AppInhalt() {
         }}
       />
 
-      {laden && !fehler ? (
-        <View style={[styles.ladeOverlay, { paddingTop: insets.top }]} pointerEvents="none">
-          <ActivityIndicator size="large" color="#2b102b" />
-          <Text style={styles.ladeText}>Bonlito lädt …</Text>
+      {splashSichtbar ? (
+        <View style={stile.splash} pointerEvents="none">
+          <View style={stile.splashGlutA} />
+          <View style={stile.splashGlutB} />
+          <Image
+            source={require("./assets/bonlito-stacked-reverse.png")}
+            style={stile.splashLogo}
+            resizeMode="contain"
+            accessibilityLabel="Bonlito"
+          />
+          <View style={stile.splashBalken}>
+            <Animated.View style={[stile.splashBalkenFull, { transform: [{ translateX: balkenX }] }]} />
+          </View>
+          <Text style={stile.splashHinweis}>Deine Punktekarte wird geladen</Text>
         </View>
       ) : null}
 
       {fehler ? (
-        <View style={[styles.fehlerOverlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-          <Text style={styles.fehlerTitel}>Bonlito ist gerade nicht erreichbar</Text>
-          <Text style={styles.fehlerText}>
-            {fehler}
-            {"\n\n"}Läuft der Demo-Server auf dem Mac? Ist das iPhone per Tailscale oder im
-            gleichen WLAN mit dem Mac verbunden?
+        <View style={[stile.fehler, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+          <Image
+            source={require("./assets/bonlito-stacked-color.png")}
+            style={stile.fehlerLogo}
+            resizeMode="contain"
+            accessibilityLabel="Bonlito"
+          />
+          <Text style={stile.fehlerTitel}>Gerade keine Verbindung</Text>
+          <Text style={stile.fehlerText}>
+            Bonlito konnte den Demo-Server nicht erreichen. Läuft der Server auf dem Mac und ist
+            das iPhone per Tailscale oder im gleichen WLAN verbunden?
           </Text>
-          <Text style={styles.fehlerUrl}>{URLS.join("\n")}</Text>
           <Pressable
             onPress={neuLaden}
-            style={({ pressed }) => [styles.knopf, pressed && styles.knopfGedrueckt]}
+            accessibilityRole="button"
+            accessibilityLabel="Erneut versuchen"
+            style={({ pressed }) => [stile.knopf, pressed && stile.knopfGedrueckt]}
           >
-            <Text style={styles.knopfText}>Erneut versuchen</Text>
+            <Text style={stile.knopfText}>Erneut versuchen</Text>
           </Pressable>
+          <Text style={stile.fehlerDetail} numberOfLines={2}>{fehler}</Text>
         </View>
       ) : null}
 
@@ -169,45 +230,61 @@ function AppInhalt() {
         presentationStyle="fullScreen"
         onRequestClose={kameraSchliessen}
       >
-        <View style={[styles.scanWurzel, { paddingTop: insets.top }]}>
-          <View style={styles.scanKopf}>
-            <Text style={styles.scanTitel}>QR-Code scannen</Text>
+        <View style={[stile.scanWurzel, { paddingTop: insets.top + 6 }]}>
+          <View style={stile.scanKopf}>
+            <Text style={stile.scanTitel}>QR-Code scannen</Text>
             <Pressable
               onPress={kameraSchliessen}
-              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel="Scanner schließen"
-              style={({ pressed }) => [styles.scanZu, pressed && styles.knopfGedrueckt]}
+              style={({ pressed }) => [stile.scanZu, pressed && stile.scanZuGedrueckt]}
             >
-              <Text style={styles.scanZuText}>Schließen</Text>
+              <Text style={stile.scanZuText}>Schließen</Text>
             </Pressable>
           </View>
 
           {scanSeite === "kamera" ? (
-            <View style={styles.scanBild}>
+            <View style={stile.scanBild}>
               <CameraView
                 style={StyleSheet.absoluteFill}
                 facing="back"
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={codeGescannt}
               />
-              <View style={styles.scanRahmen} pointerEvents="none" />
-              <Text style={styles.scanHinweis}>
-                Richte die Kamera auf den QR-Code am Tresen oder auf deinem Bon.
+              <View style={stile.scanRahmen} pointerEvents="none">
+                <View style={[stile.scanEcke, stile.scanEckeTL]} />
+                <View style={[stile.scanEcke, stile.scanEckeTR]} />
+                <View style={[stile.scanEcke, stile.scanEckeBL]} />
+                <View style={[stile.scanEcke, stile.scanEckeBR]} />
+                <Animated.View style={[stile.scanLinie, { transform: [{ translateY: linieY }] }]} />
+              </View>
+              <Text style={[stile.scanHinweis, { bottom: insets.bottom + 28 }]}>
+                Richte die Kamera auf den QR-Code am Tresen.
               </Text>
             </View>
           ) : (
-            <View style={[styles.scanBild, styles.scanVerweigert]}>
-              <Text style={styles.scanVerweigertTitel}>Kamera ist nicht freigegeben</Text>
-              <Text style={styles.scanVerweigertText}>
-                Ohne Kamera kannst du den QR-Code nicht scannen. Erlaube den Kamerazugriff in den
-                Einstellungen oder gib den Café-Code auf der Seite von Hand ein.
+            <View style={[stile.scanVerweigert, { paddingBottom: insets.bottom + 24 }]}>
+              <View style={stile.scanVerweigertSymbol}>
+                <View style={stile.scanVerweigertSymbolStrich} />
+              </View>
+              <Text style={stile.scanVerweigertTitel}>Kamera ist nicht freigegeben</Text>
+              <Text style={stile.scanVerweigertText}>
+                Erlaube den Kamerazugriff in den Einstellungen oder gib auf der vorherigen Seite den
+                Café-Code von Hand ein.
               </Text>
               <Pressable
                 onPress={() => Linking.openSettings().catch(() => {})}
-                style={({ pressed }) => [styles.knopf, pressed && styles.knopfGedrueckt]}
+                accessibilityRole="button"
+                style={({ pressed }) => [stile.knopf, pressed && stile.knopfGedrueckt]}
               >
-                <Text style={styles.knopfText}>Einstellungen öffnen</Text>
+                <Text style={stile.knopfText}>Einstellungen öffnen</Text>
+              </Pressable>
+              <Pressable
+                onPress={kameraSchliessen}
+                accessibilityRole="button"
+                style={({ pressed }) => [stile.knopfLeise, pressed && stile.knopfLeiseGedrueckt]}
+              >
+                <Text style={stile.knopfLeiseText}>Café-Code eingeben</Text>
               </Pressable>
             </View>
           )}
@@ -225,96 +302,229 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  wurzel: { flex: 1, backgroundColor: "#fffdf9" },
-  webview: { flex: 1, backgroundColor: "#fffdf9" },
-  ladeOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#fffdf9",
+const serife = { fontFamily: schrift.titel ?? "Georgia" };
+const fill = { position: "absolute" as const, top: 0, left: 0, right: 0, bottom: 0 };
+
+const stile = StyleSheet.create({
+  wurzel: { flex: 1, backgroundColor: farben.milk },
+  webview: { flex: 1, backgroundColor: farben.milk },
+
+  // Marken-Splash (dunkel, Logo, ruhiger Ladebalken)
+  splash: {
+    ...fill,
+    backgroundColor: farben.ink,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    overflow: "hidden",
   },
-  ladeText: { color: "#2b102b", fontSize: 15 },
-  fehlerOverlay: {
+  splashGlutA: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#fffdf9",
+    top: -140,
+    left: -100,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: "rgba(138, 35, 80, 0.45)",
+  },
+  splashGlutB: {
+    position: "absolute",
+    bottom: -160,
+    right: -120,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: "rgba(255, 73, 37, 0.28)",
+  },
+  splashLogo: { width: 196, height: 147 },
+  splashBalken: {
+    width: 150,
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: "rgba(255, 253, 249, 0.18)",
+    overflow: "hidden",
+    marginTop: 26,
+    flexDirection: "row",
+  },
+  splashBalkenFull: {
+    width: 70,
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: farben.orange,
+  },
+  splashHinweis: {
+    marginTop: 14,
+    fontSize: 13,
+    fontWeight: "600",
+    color: farben.onDarkMuted,
+  },
+
+  // Fehlerzustand im Marken-Stil
+  fehler: {
+    ...fill,
+    backgroundColor: farben.milk,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
   },
-  fehlerTitel: { color: "#2b102b", fontSize: 20, fontWeight: "700", textAlign: "center" },
+  fehlerLogo: { width: 148, height: 111, marginBottom: 22 },
+  fehlerTitel: {
+    ...serife,
+    color: farben.ink,
+    fontSize: 28,
+    fontWeight: "600",
+    lineHeight: 33,
+    textAlign: "center",
+    letterSpacing: -0.4,
+  },
   fehlerText: {
-    color: "#5a4a5a",
+    color: farben.muted,
     fontSize: 15,
     lineHeight: 22,
     textAlign: "center",
     marginTop: 10,
+    maxWidth: 300,
   },
-  fehlerUrl: { color: "#9a8a9a", fontSize: 12, marginTop: 12, textAlign: "center" },
+  fehlerDetail: {
+    color: farben.muted,
+    opacity: 0.7,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: "center",
+    marginTop: 20,
+    maxWidth: 300,
+  },
+
+  // Buttons (mindestens 48pt hoch, Press-Feedback)
   knopf: {
-    marginTop: 22,
-    backgroundColor: "#2b102b",
-    paddingVertical: 13,
-    paddingHorizontal: 26,
+    marginTop: 24,
+    minHeight: raum.touch,
+    paddingHorizontal: 28,
     borderRadius: 999,
+    backgroundColor: farben.orange,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  knopfGedrueckt: { opacity: 0.75 },
-  knopfText: { color: "#fffdf9", fontSize: 16, fontWeight: "600" },
-  scanWurzel: { flex: 1, backgroundColor: "#190819" },
+  knopfGedrueckt: { transform: [{ scale: 0.97 }], backgroundColor: "#FF6A44" },
+  knopfText: { color: farben.orangeInk, fontSize: 16, fontWeight: "700", letterSpacing: -0.2 },
+  knopfLeise: {
+    marginTop: 10,
+    minHeight: raum.touch,
+    paddingHorizontal: 20,
+    justifyContent: "center",
+  },
+  knopfLeiseGedrueckt: { opacity: 0.6 },
+  knopfLeiseText: { color: farben.onDark, fontSize: 15, fontWeight: "600" },
+
+  // Scanner (dunkler Marken-Look, Ecken in Orange, laufende Linie)
+  scanWurzel: { flex: 1, backgroundColor: farben.inkDeep },
   scanKopf: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 56,
   },
-  scanTitel: { color: "#fffdf9", fontSize: 18, fontWeight: "700" },
-  scanZu: { paddingVertical: 6, paddingHorizontal: 10 },
-  scanZuText: { color: "#ffdfd0", fontSize: 16, fontWeight: "600" },
+  scanTitel: {
+    ...serife,
+    color: farben.onDark,
+    fontSize: 22,
+    fontWeight: "600",
+    letterSpacing: -0.3,
+  },
+  scanZu: {
+    minHeight: raum.touchSm,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: farben.onDarkFaint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scanZuGedrueckt: { transform: [{ scale: 0.96 }], opacity: 0.8 },
+  scanZuText: { color: farben.onDark, fontSize: 15, fontWeight: "600" },
   scanBild: { flex: 1, backgroundColor: "#000" },
   scanRahmen: {
     position: "absolute",
-    top: "26%",
-    bottom: "26%",
-    left: "12%",
-    right: "12%",
-    borderWidth: 3,
-    borderColor: "#fffdf9",
-    borderRadius: 28,
+    top: "25%",
+    alignSelf: "center",
+    width: SCAN_RAHMEN,
+    height: SCAN_RAHMEN,
+    borderRadius: 26,
+    backgroundColor: "rgba(25, 8, 25, 0.18)",
+    overflow: "hidden",
+  },
+  scanEcke: {
+    position: "absolute",
+    width: 34,
+    height: 34,
+    borderColor: farben.orange,
+    borderWidth: 4,
+  },
+  scanEckeTL: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 20 },
+  scanEckeTR: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 20 },
+  scanEckeBL: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 20 },
+  scanEckeBR: { bottom: 0, right: 0, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 20 },
+  scanLinie: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    top: 14,
+    height: 3,
+    borderRadius: 99,
+    backgroundColor: farben.orange,
+    ...Platform.select({
+      ios: { shadowColor: farben.orange, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
+      default: { elevation: 6 },
+    }),
   },
   scanHinweis: {
     position: "absolute",
-    left: 24,
-    right: 24,
-    bottom: 36,
-    color: "#fffdf9",
+    left: 28,
+    right: 28,
+    color: farben.onDark,
     fontSize: 15,
-    lineHeight: 21,
+    lineHeight: 22,
+    fontWeight: "600",
     textAlign: "center",
-    textShadowColor: "rgba(0,0,0,.6)",
-    textShadowRadius: 6,
   },
   scanVerweigert: {
-    backgroundColor: "#fffdf9",
+    flex: 1,
+    backgroundColor: farben.inkDeep,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
   },
-  scanVerweigertTitel: { color: "#2b102b", fontSize: 20, fontWeight: "700", textAlign: "center" },
+  scanVerweigertSymbol: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: farben.inkSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 20,
+  },
+  scanVerweigertSymbolStrich: {
+    width: 26,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: farben.peach,
+    transform: [{ rotate: "-45deg" }],
+  },
+  scanVerweigertTitel: {
+    ...serife,
+    color: farben.onDark,
+    fontSize: 26,
+    fontWeight: "600",
+    lineHeight: 31,
+    letterSpacing: -0.4,
+    textAlign: "center",
+  },
   scanVerweigertText: {
-    color: "#5a4a5a",
+    color: farben.onDarkMuted,
     fontSize: 15,
     lineHeight: 22,
     textAlign: "center",
     marginTop: 10,
+    maxWidth: 300,
   },
 });

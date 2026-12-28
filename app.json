@@ -32,10 +32,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
+          "image": "./assets/bonlito-stacked-reverse.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#fffdf9"
+          "backgroundColor": "#2b102b"
         }
       ],
       [
