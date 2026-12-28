@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Bonlito",
+    "slug": "bonlito",
+    "scheme": "bonlito",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "primaryColor": "#2b102b",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "de.bonlito.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "Bonlito verbindet sich mit dem Bonlito-Demo-Server im lokalen Netz bzw. Tailscale."
+      }
+    },
+    "android": {
+      "package": "de.bonlito.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#fffdf9",
+        "foregroundImage": "./assets/icon.png"
+      }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#fffdf9"
+        }
+      ]
+    ]
+  }
+}

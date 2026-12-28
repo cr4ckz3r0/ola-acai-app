@@ -1,0 +1,91 @@
+name: iOS IPA bauen (unsigniert)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [bonlito-app]
+
+permissions:
+  contents: write
+
+env:
+  REPO: cr4ckz3r0/ola-acai-app
+  EXPO_PUBLIC_BONLITO_URL: 'http://100.79.9.93:3000'
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Quellcode holen
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Abhängigkeiten installieren
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee build.log
+
+      - name: Neuestes Xcode 26 waehlen
+        run: |
+          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcode-select -p
+          xcodebuild -version 2>&1 | tee -a build.log
+
+      - name: iOS-Projekt erzeugen
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios --clean --no-install 2>&1 | tee -a build.log
+
+      - name: CocoaPods installieren
+        working-directory: ios
+        run: |
+          set -o pipefail
+          pod install 2>&1 | tee -a ../build.log
+
+      - name: Release-Build ohne Signierung
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Bonlito.xcworkspace -scheme Bonlito \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee -a ../build.log
+
+      - name: IPA verpacken
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Bonlito.app Payload/
+          zip -r ../Bonlito.ipa Payload
+          ls -la ../Bonlito.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bonlito-ipa
+          path: Bonlito.ipa
+          if-no-files-found: error
+
+      - name: Release mit IPA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release delete bonlito-ipa-latest --yes --cleanup-tag -R "$REPO" || true
+          gh release create bonlito-ipa-latest Bonlito.ipa -R "$REPO" \
+            --title "Bonlito App – unsignierte IPA" \
+            --notes "Unsignierte IPA der Bonlito iPhone-App (WebView-Wrapper um die Demo-Web-App). Bundle-ID de.bonlito.app."
+
+      - name: Build-Log sichern
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f build.log ]; then tail -c 60000 build.log > build-log.txt; else echo "kein Log vorhanden" > build-log.txt; fi
+          gh release delete bonlito-build-log --yes --cleanup-tag -R "$REPO" || true
+          gh release create bonlito-build-log -R "$REPO" --title "Build-Log" --notes-file build-log.txt
