@@ -3,8 +3,14 @@
 Kleine native WebView-App fürs iPhone: lädt die **funktionale Gast-App** der Bonlito-Web-App
 (`/app` auf dem Demo-Server, `http://100.79.9.93:3000/app` im Tailnet, Rückfall auf
 `http://192.168.188.32:3000/app` im WLAN). Kein Landingpage-Wrapper: die App startet direkt
-mit Punktekarte, „Karte holen“, QR-Code, Profil und Vorbestellung – gestaltet mit dem
-Bonlito App Design System. Bundle-ID `de.bonlito.app`, Icon aus `bonlito/marke/Bonlito-App.png`.
+mit Anmeldung bzw. Registrierung, „Meine Läden“, QR-Scanner, Punktekarte, QR-Code, Profil
+und Vorbestellung – gestaltet mit dem Bonlito App Design System. Bundle-ID `de.bonlito.app`,
+Icon aus `bonlito/marke/Bonlito-App.png`.
+
+Die WebView sperrt Doppeltipp- und Pinch-Zoom. Der QR-Scanner läuft nativ über `expo-camera`
+(`CameraView`, nur QR-Codes) und schickt den gescannten Code über die WebView-Bridge
+(`window.ReactNativeWebView.postMessage({ type: "bonlito:scan" })` → `window.__bonlitoScanResult(code)`)
+an die Seite zurück. Die Kamera-Berechtigung wird beim ersten Öffnen des Scanners abgefragt.
 
 ## Bauen (GitHub Actions, ohne lokales Xcode)
 
@@ -33,5 +39,5 @@ tools/install-ipa.sh      # signiert releases/Bonlito.ipa mit farm.p12 + bonlito
 
 Die App lädt die Gast-App nur, wenn der Demo-Server auf dem Mac läuft
 (`bonlito`-Projekt, `npm start`) und das iPhone per Tailscale oder im gleichen WLAN verbunden ist.
-Beim ersten Start erscheint die Willkommensseite mit „Karte holen“; danach bleibt die Karte
-in der App gespeichert (Cookie der WebView).
+Beim ersten Start erscheint die Anmeldung bzw. Registrierung; danach bleiben Konto und
+Läden in der App gespeichert (Cookies der WebView).
