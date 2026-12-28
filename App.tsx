@@ -194,7 +194,6 @@ function AppInhalt() {
         contentInsetAdjustmentBehavior="never"
         allowsBackForwardNavigationGestures
         allowsLinkPreview={false}
-        menuItems={[]}
         suppressMenuItems={["copy", "cut", "select", "selectAll", "lookup", "share", "translate"]}
         originWhitelist={["http://*", "https://*"]}
         injectedJavaScriptBeforeContentLoaded={ZOOM_SCHUTZ}
