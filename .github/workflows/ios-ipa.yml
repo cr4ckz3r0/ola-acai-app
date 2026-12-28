@@ -10,7 +10,7 @@ permissions:
 
 env:
   REPO: cr4ckz3r0/ola-acai-app
-  EXPO_PUBLIC_BONLITO_URL: 'http://100.79.9.93:3000'
+  EXPO_PUBLIC_BONLITO_URL: 'http://100.79.9.93:3000/app'
 
 jobs:
   build:

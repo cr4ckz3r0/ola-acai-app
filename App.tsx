@@ -18,8 +18,8 @@ const WebView = WebViewBasis as unknown as ForwardRefExoticComponent<any>;
 
 // Bonlito-Demo-Server auf dem Mac: zuerst Tailscale, dann lokales WLAN als Rückfall.
 const URLS = Array.from(new Set([
-  process.env.EXPO_PUBLIC_BONLITO_URL || "http://100.79.9.93:3000",
-  "http://192.168.188.32:3000",
+  process.env.EXPO_PUBLIC_BONLITO_URL || "http://100.79.9.93:3000/app",
+  "http://192.168.188.32:3000/app",
 ]));
 
 function AppInhalt() {
