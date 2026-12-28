@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ForwardRefExoticComponen
 import {
   Animated,
   AppState,
+  BackHandler,
   Easing,
   Image,
   Linking,
@@ -20,7 +21,7 @@ import { farben, raum, schrift } from "./theme";
 
 // Die mitgelieferten v14-Typen kollidieren mit React 19 (WebViewProps & undefined = never);
 // zur Laufzeit ist WebView ein normales ForwardRef-Bauteil.
-type WebViewHandle = { reload: () => void; injectJavaScript: (js: string) => void };
+type WebViewHandle = { reload: () => void; injectJavaScript: (js: string) => void; goBack: () => void };
 const WebView = WebViewBasis as unknown as ForwardRefExoticComponent<any>;
 
 // Bonlito-Demo-Server auf dem Mac: zuerst Tailscale, dann lokales WLAN als Rückfall.
@@ -31,8 +32,23 @@ const URLS = Array.from(new Set([
 
 // Doppeltippen und Pinch-Zoom im WebView sperren. Buttons, Links und Eingabefelder
 // bleiben antippbar; nur die Zoom-Geste und der Doppeltipp auf freie Flächen fallen weg.
+// Zusätzlich: keine Textauswahl und kein iOS-Kontextmenü (URL-Vorschau, „Bild sichern“).
 const ZOOM_SCHUTZ = `
 (function () {
+  function install() {
+    if (document.getElementById('bl-noselect')) return;
+    var st = document.createElement('style');
+    st.id = 'bl-noselect';
+    st.textContent = 'html,body,body *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}input,textarea,select,[contenteditable]{-webkit-user-select:text!important;user-select:text!important}img{-webkit-user-drag:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  install();
+  if (!document.head) document.addEventListener('DOMContentLoaded', install);
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+  }, true);
   function block(e) { e.preventDefault(); }
   document.addEventListener('gesturestart', block, { passive: false });
   document.addEventListener('gesturechange', block, { passive: false });
@@ -126,6 +142,19 @@ function AppInhalt() {
     }
   }, [urlIndex]);
 
+  // Android-Zurücktaste: erst den Scanner schließen, sonst im WebView zurückgehen.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (scanSeite !== "geschlossen") {
+        setScanSeite("geschlossen");
+        return true;
+      }
+      webRef.current?.goBack?.();
+      return true;
+    });
+    return () => sub.remove();
+  }, [scanSeite]);
+
   // Wird von der Webseite über window.ReactNativeWebView.postMessage({type:'bonlito:scan'}) gerufen.
   const kameraOeffnen = useCallback(async () => {
     scanFertig.current = false;
@@ -163,8 +192,10 @@ function AppInhalt() {
         source={{ uri: URLS[urlIndex] }}
         style={stile.webview}
         contentInsetAdjustmentBehavior="never"
-        allowsBackForwardNavigationGestures={false}
-        pullToRefreshEnabled
+        allowsBackForwardNavigationGestures
+        allowsLinkPreview={false}
+        menuItems={[]}
+        suppressMenuItems={["copy", "cut", "select", "selectAll", "lookup", "share", "translate"]}
         originWhitelist={["http://*", "https://*"]}
         injectedJavaScriptBeforeContentLoaded={ZOOM_SCHUTZ}
         onMessage={(e: { nativeEvent: { data?: string } }) => {
@@ -175,7 +206,9 @@ function AppInhalt() {
             // Andere Nachrichten der Seite werden ignoriert.
           }
         }}
-        onLoadStart={() => { setFehler(null); setLaden(true); }}
+        // Der Marken-Splash läuft nur beim Kaltstart (und bei „Erneut versuchen“).
+        // Tab-Wechsel innerhalb der App zeigen stattdessen Skeletons der Seite.
+        onLoadStart={() => { setFehler(null); }}
         onLoadEnd={() => setLaden(false)}
         onError={(e: { nativeEvent: { description?: string } }) => {
           // Nächste Adresse probieren (Tailscale → WLAN), bevor ein Fehler angezeigt wird.
