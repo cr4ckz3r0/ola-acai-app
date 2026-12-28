@@ -17,7 +17,8 @@
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         },
-        "NSLocalNetworkUsageDescription": "Bonlito verbindet sich mit dem Bonlito-Demo-Server im lokalen Netz bzw. Tailscale."
+        "NSLocalNetworkUsageDescription": "Bonlito verbindet sich mit dem Bonlito-Demo-Server im lokalen Netz bzw. Tailscale.",
+        "NSCameraUsageDescription": "Bonlito braucht die Kamera, um QR-Codes von Cafés zu scannen."
       }
     },
     "android": {
@@ -35,6 +36,12 @@
           "imageWidth": 180,
           "resizeMode": "contain",
           "backgroundColor": "#fffdf9"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Bonlito braucht die Kamera, um QR-Codes von Cafés zu scannen."
         }
       ]
     ]
