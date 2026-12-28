@@ -16,27 +16,36 @@ import { WebView as WebViewBasis } from "react-native-webview";
 type WebViewHandle = { reload: () => void };
 const WebView = WebViewBasis as unknown as ForwardRefExoticComponent<any>;
 
-// Bonlito-Demo-Server auf dem Mac, im Tailnet erreichbar.
-const APP_URL = process.env.EXPO_PUBLIC_BONLITO_URL || "http://100.79.9.93:3000";
+// Bonlito-Demo-Server auf dem Mac: zuerst Tailscale, dann lokales WLAN als Rückfall.
+const URLS = Array.from(new Set([
+  process.env.EXPO_PUBLIC_BONLITO_URL || "http://100.79.9.93:3000",
+  "http://192.168.188.32:3000",
+]));
 
 function AppInhalt() {
   const insets = useSafeAreaInsets();
   const webRef = useRef<WebViewHandle>(null);
+  const [urlIndex, setUrlIndex] = useState(0);
   const [laden, setLaden] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
 
   const neuLaden = useCallback(() => {
     setFehler(null);
     setLaden(true);
-    webRef.current?.reload();
-  }, []);
+    if (urlIndex === 0) {
+      webRef.current?.reload();
+    } else {
+      setUrlIndex(0);
+    }
+  }, [urlIndex]);
 
   return (
     <View style={styles.wurzel}>
       <StatusBar style="dark" />
       <WebView
+        key={urlIndex}
         ref={webRef}
-        source={{ uri: APP_URL }}
+        source={{ uri: URLS[urlIndex] }}
         style={styles.webview}
         contentInsetAdjustmentBehavior="never"
         allowsBackForwardNavigationGestures
@@ -45,13 +54,14 @@ function AppInhalt() {
         onLoadStart={() => { setFehler(null); setLaden(true); }}
         onLoadEnd={() => setLaden(false)}
         onError={(e: { nativeEvent: { description?: string } }) => {
-          setLaden(false);
-          setFehler(e.nativeEvent.description || "Verbindung fehlgeschlagen");
-        }}
-        onHttpError={(e: { nativeEvent: { statusCode: number } }) => {
-          if (e.nativeEvent.statusCode >= 400) {
+          // Nächste Adresse probieren (Tailscale → WLAN), bevor ein Fehler angezeigt wird.
+          if (urlIndex + 1 < URLS.length) {
+            setUrlIndex(urlIndex + 1);
+            setLaden(true);
+            setFehler(null);
+          } else {
             setLaden(false);
-            setFehler(`Server antwortet mit HTTP ${e.nativeEvent.statusCode}`);
+            setFehler(e.nativeEvent.description || "Verbindung fehlgeschlagen");
           }
         }}
         onShouldStartLoadWithRequest={(req: { url: string }) => {
@@ -73,9 +83,10 @@ function AppInhalt() {
           <Text style={styles.fehlerTitel}>Bonlito ist gerade nicht erreichbar</Text>
           <Text style={styles.fehlerText}>
             {fehler}
-            {"\n\n"}Läuft der Demo-Server auf dem Mac und ist Tailscale auf beiden Geräten aktiv?
+            {"\n\n"}Läuft der Demo-Server auf dem Mac? Ist das iPhone per Tailscale oder im
+            gleichen WLAN mit dem Mac verbunden?
           </Text>
-          <Text style={styles.fehlerUrl}>{APP_URL}</Text>
+          <Text style={styles.fehlerUrl}>{URLS.join("\n")}</Text>
           <Pressable
             onPress={neuLaden}
             style={({ pressed }) => [styles.knopf, pressed && styles.knopfGedrueckt]}
@@ -130,7 +141,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 10,
   },
-  fehlerUrl: { color: "#9a8a9a", fontSize: 12, marginTop: 12 },
+  fehlerUrl: { color: "#9a8a9a", fontSize: 12, marginTop: 12, textAlign: "center" },
   knopf: {
     marginTop: 22,
     backgroundColor: "#2b102b",

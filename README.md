@@ -18,17 +18,14 @@ unsignierte IPA und legt sie im Release `ipa-latest` ab.
 In `../iphone-mcp-wda/`:
 
 ```bash
-# einmalig: Profil farm-bonlito-dev für de.bonlito.app anlegen
-./tools/goios/ios sign provision appstoreconnect \
-  --bundleid de.bonlito.app --bundle-name "Bonlito" \
-  --profile-name farm-bonlito-dev --certificate-id WF5XKA5YCK \
-  --asc-key-id "$ASC_KEY_ID" --asc-issuer-id "$ASC_ISSUER_ID" \
-  --asc-private-key "signing/AuthKey_${ASC_KEY_ID}.p8" \
-  --profile-output signing/bonlito.mobileprovision \
-  --udid=f9fbd99fd571cf4566b208b4e59475f323c2bdfd
+./setup-signing.sh        # legt u. a. farm-bonlito-dev für de.bonlito.app an (überspringt Vorhandenes)
+```
 
-# IPA signieren + installieren
-../bonlito-app/tools/install-ipa.sh
+Dann im `bonlito-app`-Projekt:
+
+```bash
+tools/install-ipa.sh      # signiert releases/Bonlito.ipa mit farm.p12 + bonlito.mobileprovision,
+                          # installiert auf dem iPhone X und startet die App
 ```
 
 Die App lädt die Demo-Web-App nur, wenn der Demo-Server auf dem Mac läuft
