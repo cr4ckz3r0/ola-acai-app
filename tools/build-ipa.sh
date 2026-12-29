@@ -15,8 +15,10 @@ API="https://api.github.com/repos/$REPO"
 AUTH=(-H "Authorization: token $TOKEN" -H "Accept: application/vnd.github+json")
 
 cd "$ROOT"
-if [ -n "$(git status --porcelain)" ]; then
-  echo "✗ Uncommittete Änderungen im App-Repo – bitte erst committen:"; git status --short; exit 2
+# Build-Artefakte (artifacts/, releases/) dürfen uncommittet bleiben; sie werden nicht gepusht.
+DIRTY="$(git status --porcelain -- . ':(exclude)artifacts' ':(exclude)releases')"
+if [ -n "$DIRTY" ]; then
+  echo "✗ Uncommittete Änderungen im App-Repo – bitte erst committen:"; echo "$DIRTY"; exit 2
 fi
 
 git fetch -q origin "$BRANCH"

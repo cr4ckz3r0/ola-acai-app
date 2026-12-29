@@ -10,7 +10,7 @@ permissions:
 
 env:
   REPO: cr4ckz3r0/ola-acai-app
-  EXPO_PUBLIC_BONLITO_URL: 'http://100.79.9.93:3000/app'
+  EXPO_PUBLIC_BONLITO_URL: 'https://bonlito.de/app'
 
 jobs:
   build:
@@ -79,7 +79,7 @@ jobs:
           gh release delete bonlito-ipa-latest --yes --cleanup-tag -R "$REPO" || true
           gh release create bonlito-ipa-latest Bonlito.ipa -R "$REPO" \
             --title "Bonlito App – unsignierte IPA" \
-            --notes "Unsignierte IPA der Bonlito iPhone-App (WebView-Wrapper um die Demo-Web-App). Bundle-ID de.bonlito.app."
+            --notes "Unsignierte IPA der Bonlito iPhone-App (WebView-Wrapper um https://bonlito.de/app). Bundle-ID de.bonlito.app."
 
       - name: Build-Log sichern
         if: always()

@@ -28,11 +28,18 @@ import { farben, raum, schrift } from "./theme";
 type WebViewHandle = { reload: () => void; injectJavaScript: (js: string) => void; goBack: () => void };
 const WebView = WebViewBasis as unknown as ForwardRefExoticComponent<any>;
 
-// Bonlito-Demo-Server auf dem Mac: zuerst Tailscale, dann lokales WLAN als Rückfall.
-const URLS = Array.from(new Set([
-  process.env.EXPO_PUBLIC_BONLITO_URL || "http://100.79.9.93:3000/app",
-  "http://192.168.188.32:3000/app",
-]));
+// Die App lädt die Gast-App live von bonlito.de. Läden, Karten, QR-Codes und
+// Anmeldungen kommen vom Server; neue Läden brauchen kein App-Update.
+const URLS = [process.env.EXPO_PUBLIC_BONLITO_URL || "https://bonlito.de/app"];
+
+// Nur Seiten unseres eigenen Servers dürfen die App-Brücke (Scannen, Drucken,
+// Teilen) ansprechen. Fremde Links öffnen im System-Browser.
+const ERLAUBTE_HERKUNFT = URLS
+  .map((u) => { try { return new URL(u).origin; } catch { return ""; } })
+  .filter(Boolean);
+function istEigeneAdresse(url: string): boolean {
+  try { return ERLAUBTE_HERKUNFT.includes(new URL(url).origin); } catch { return false; }
+}
 
 // Doppeltippen und Pinch-Zoom im WebView sperren. Buttons, Links und Eingabefelder
 // bleiben antippbar; nur die Zoom-Geste und der Doppeltipp auf freie Flächen fallen weg.
@@ -188,7 +195,7 @@ function AppInhalt() {
       const treffer = /[?&]code=([^&#]+)/.exec(ergebnis.url);
       const herkunft = /^(https?:\/\/[^/]+)/.exec(startUrl);
       if (!treffer || !herkunft) return;
-      const ziel = `${herkunft[1]}/app/anmelden/uebernehmen?code=${treffer[1]}`;
+      const ziel = `${herkunft[1]}/app/anmelden/uebernehmen?code=${encodeURIComponent(treffer[1])}`;
       webRef.current?.injectJavaScript(`window.location.href = ${JSON.stringify(ziel)}; true;`);
     } catch {
       // Abgebrochen oder nicht verfügbar: Die Anmeldeseite bleibt stehen.
@@ -244,7 +251,8 @@ function AppInhalt() {
         originWhitelist={["http://*", "https://*"]}
         applicationNameForUserAgent="BonlitoApp/1.0"
         injectedJavaScriptBeforeContentLoaded={ZOOM_SCHUTZ}
-        onMessage={(e: { nativeEvent: { data?: string } }) => {
+        onMessage={(e: { nativeEvent: { data?: string; url?: string } }) => {
+          if (!istEigeneAdresse(e.nativeEvent.url || "")) return;
           try {
             const nachricht = JSON.parse(e.nativeEvent.data || "{}");
             if (nachricht && nachricht.type === "bonlito:scan") kameraOeffnen();
@@ -266,7 +274,7 @@ function AppInhalt() {
         onLoadStart={() => { setFehler(null); }}
         onLoadEnd={() => setLaden(false)}
         onError={(e: { nativeEvent: { description?: string } }) => {
-          // Nächste Adresse probieren (Tailscale → WLAN), bevor ein Fehler angezeigt wird.
+          // Nächste Adresse probieren, bevor ein Fehler angezeigt wird.
           if (urlIndex + 1 < URLS.length) {
             setUrlIndex(urlIndex + 1);
             setLaden(true);
@@ -277,11 +285,16 @@ function AppInhalt() {
           }
         }}
         onShouldStartLoadWithRequest={(req: { url: string }) => {
-          if (/\/app\/anmelden\/(google|apple)(\?|$)/.test(req.url) && /[?&]app=1/.test(req.url)) {
+          if (istEigeneAdresse(req.url) && /\/app\/anmelden\/(google|apple)(\?|$)/.test(req.url) && /[?&]app=1/.test(req.url)) {
             anmeldungOeffnen(req.url);
             return false;
           }
-          if (req.url.startsWith("http://") || req.url.startsWith("https://")) return true;
+          if (req.url.startsWith("http://") || req.url.startsWith("https://")) {
+            if (istEigeneAdresse(req.url)) return true;
+            Linking.openURL(req.url).catch(() => {});
+            return false;
+          }
+          if (req.url.startsWith("/") || req.url.startsWith("#")) return true;
           Linking.openURL(req.url).catch(() => {});
           return false;
         }}
@@ -312,8 +325,8 @@ function AppInhalt() {
           />
           <Text style={stile.fehlerTitel}>Gerade keine Verbindung</Text>
           <Text style={stile.fehlerText}>
-            Bonlito konnte den Demo-Server nicht erreichen. Läuft der Server auf dem Mac und ist
-            das iPhone per Tailscale oder im gleichen WLAN verbunden?
+            Bonlito konnte bonlito.de nicht erreichen. Prüfe deine Internetverbindung und versuche
+            es noch einmal.
           </Text>
           <Pressable
             onPress={neuLaden}

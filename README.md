@@ -1,11 +1,16 @@
 # Bonlito – iPhone-App
 
-Kleine native WebView-App fürs iPhone: lädt die **funktionale Gast-App** der Bonlito-Web-App
-(`/app` auf dem Demo-Server, `http://100.79.9.93:3000/app` im Tailnet, Rückfall auf
-`http://192.168.188.32:3000/app` im WLAN). Kein Landingpage-Wrapper: die App startet direkt
-mit Anmeldung bzw. Registrierung, „Meine Läden“, QR-Scanner, Punktekarte, QR-Code, Profil
-und Vorbestellung – gestaltet mit dem Bonlito App Design System. Bundle-ID `de.bonlito.app`,
+Kleine native WebView-App fürs iPhone: lädt die **funktionale Gast-App** live von
+`https://bonlito.de/app`. Kein Landingpage-Wrapper: die App startet direkt mit Anmeldung
+bzw. Registrierung, „Meine Läden“, QR-Scanner, Punktekarte, QR-Code, Profil und
+Vorbestellung – gestaltet mit dem Bonlito App Design System. Bundle-ID `de.bonlito.app`,
 Icon aus `bonlito/marke/Bonlito-App.png`.
+
+Die App ist eine generische Hülle. Läden, Karten, QR-Codes und Anmeldungen liegen auf
+`bonlito.de`; neue Läden oder Kunden sind reine Serverdaten und brauchen kein App-Update.
+Die Produktionsadresse ist fest `https://bonlito.de/app` (im Workflow über
+`EXPO_PUBLIC_BONLITO_URL` gesetzt). Der Wechsel von den früheren Mac-Testservern auf
+Produktion war einmalig; lokale/Tailscale-Adressen gehören nicht mehr in den App-Code.
 
 Die WebView sperrt Doppeltipp- und Pinch-Zoom, Textauswahl und das iOS-Kontextmenü
 (langer Druck auf Links, Bilder oder Text). Den Kartencode kopiert man in der App über
@@ -20,6 +25,11 @@ Inhalt im Hintergrund, ohne die WebView neu zu laden. Der QR-Scanner läuft nati
 WebView-Bridge (`window.ReactNativeWebView.postMessage({ type: "bonlito:scan" })` →
 `window.__bonlitoScanResult(code)`) an die Seite zurück. Die Kamera-Berechtigung wird
 beim ersten Öffnen des Scanners abgefragt.
+
+Die Anmeldung mit Google/Apple läuft in der nativen App über
+`ASWebAuthenticationSession` (`?app=1` → `/app/anmelden/<anbieter>`); der Server schickt
+danach einen Einmal-Code an `bonlito://anmelden?code=…`, den die App unter
+`/app/anmelden/uebernehmen?code=…` einlöst.
 
 ## Bauen (GitHub Actions, ohne lokales Xcode)
 
@@ -46,7 +56,6 @@ tools/install-ipa.sh      # signiert releases/Bonlito.ipa mit farm.p12 + bonlito
                           # installiert auf dem iPhone X und startet die App
 ```
 
-Die App lädt die Gast-App nur, wenn der Demo-Server auf dem Mac läuft
-(`bonlito`-Projekt, `npm start`) und das iPhone per Tailscale oder im gleichen WLAN verbunden ist.
-Beim ersten Start erscheint die Anmeldung bzw. Registrierung; danach bleiben Konto und
-Läden in der App gespeichert (Cookies der WebView).
+Die App braucht nur eine Internetverbindung zu `https://bonlito.de`; ein lokaler Server
+oder Tailscale ist nicht mehr nötig. Beim ersten Start erscheint die Anmeldung bzw.
+Registrierung; danach bleiben Konto und Läden in der App gespeichert (Cookies der WebView).

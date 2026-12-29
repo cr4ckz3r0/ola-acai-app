@@ -13,11 +13,6 @@
       "bundleIdentifier": "de.bonlito.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": true,
-          "NSAllowsLocalNetworking": true
-        },
-        "NSLocalNetworkUsageDescription": "Bonlito verbindet sich mit dem Bonlito-Demo-Server im lokalen Netz bzw. Tailscale.",
         "NSCameraUsageDescription": "Bonlito braucht die Kamera, um QR-Codes von Cafés zu scannen."
       }
     },
