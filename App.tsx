@@ -58,7 +58,9 @@ const ZOOM_SCHUTZ = `
     if (e.touches && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
   document.addEventListener('touchmove', function (e) {
-    if (e.scale !== undefined && e.scale !== 1) e.preventDefault();
+    if ((e.touches && e.touches.length > 1) || (e.scale !== undefined && e.scale !== 1)) {
+      e.preventDefault();
+    }
   }, { passive: false });
   var lastEnd = 0;
   document.addEventListener('touchend', function (e) {
