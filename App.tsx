@@ -256,8 +256,6 @@ function AppInhalt() {
 
       {splashSichtbar ? (
         <View style={stile.splash} pointerEvents="none">
-          <View style={stile.splashGlutA} />
-          <View style={stile.splashGlutB} />
           <Image
             source={require("./assets/bonlito-stacked-reverse.png")}
             style={stile.splashLogo}
@@ -388,24 +386,6 @@ const stile = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-  },
-  splashGlutA: {
-    position: "absolute",
-    top: -140,
-    left: -100,
-    width: 360,
-    height: 360,
-    borderRadius: 180,
-    backgroundColor: "rgba(138, 35, 80, 0.45)",
-  },
-  splashGlutB: {
-    position: "absolute",
-    bottom: -160,
-    right: -120,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: "rgba(255, 73, 37, 0.28)",
   },
   splashLogo: { width: 196, height: 147 },
   splashBalken: {
