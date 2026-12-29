@@ -212,7 +212,7 @@ function AppInhalt() {
         source={{ uri: URLS[urlIndex] }}
         style={stile.webview}
         contentInsetAdjustmentBehavior="never"
-        allowsBackForwardNavigationGestures
+        allowsBackForwardNavigationGestures={false}
         allowsLinkPreview={false}
         suppressMenuItems={["copy", "cut", "select", "selectAll", "lookup", "share", "translate"]}
         originWhitelist={["http://*", "https://*"]}
