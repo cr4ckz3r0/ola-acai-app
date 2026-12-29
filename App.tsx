@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView as WebViewBasis } from "react-native-webview";
@@ -170,6 +171,25 @@ function AppInhalt() {
     setScanSeite("geschlossen");
   }, []);
 
+  // Anmeldung mit Google/Apple: In der WebView blockieren Google und Apple den
+  // OAuth-Flow. Die Anmeldeseite verlinkt mit ?app=1 auf /app/anmelden/<anbieter>;
+  // wir öffnen das in der sicheren System-Sitzung (ASWebAuthenticationSession).
+  // Der Server schickt danach einen Einmal-Code an bonlito://anmelden?code=…,
+  // den wir in der WebView über /app/anmelden/uebernehmen einlösen.
+  const anmeldungOeffnen = useCallback(async (startUrl: string) => {
+    try {
+      const ergebnis = await WebBrowser.openAuthSessionAsync(startUrl, "bonlito");
+      if (ergebnis.type !== "success" || !ergebnis.url) return;
+      const treffer = /[?&]code=([^&#]+)/.exec(ergebnis.url);
+      const herkunft = /^(https?:\/\/[^/]+)/.exec(startUrl);
+      if (!treffer || !herkunft) return;
+      const ziel = `${herkunft[1]}/app/anmelden/uebernehmen?code=${treffer[1]}`;
+      webRef.current?.injectJavaScript(`window.location.href = ${JSON.stringify(ziel)}; true;`);
+    } catch {
+      // Abgebrochen oder nicht verfügbar: Die Anmeldeseite bleibt stehen.
+    }
+  }, []);
+
   const codeGescannt = useCallback((ergebnis: { data?: string }) => {
     if (scanFertig.current) return;
     scanFertig.current = true;
@@ -196,6 +216,7 @@ function AppInhalt() {
         allowsLinkPreview={false}
         suppressMenuItems={["copy", "cut", "select", "selectAll", "lookup", "share", "translate"]}
         originWhitelist={["http://*", "https://*"]}
+        applicationNameForUserAgent="BonlitoApp/1.0"
         injectedJavaScriptBeforeContentLoaded={ZOOM_SCHUTZ}
         onMessage={(e: { nativeEvent: { data?: string } }) => {
           try {
@@ -221,6 +242,10 @@ function AppInhalt() {
           }
         }}
         onShouldStartLoadWithRequest={(req: { url: string }) => {
+          if (/\/app\/anmelden\/(google|apple)(\?|$)/.test(req.url) && /[?&]app=1/.test(req.url)) {
+            anmeldungOeffnen(req.url);
+            return false;
+          }
           if (req.url.startsWith("http://") || req.url.startsWith("https://")) return true;
           Linking.openURL(req.url).catch(() => {});
           return false;
