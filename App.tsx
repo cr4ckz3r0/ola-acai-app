@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as Print from "expo-print";
 import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -224,6 +225,11 @@ function AppInhalt() {
           try {
             const nachricht = JSON.parse(e.nativeEvent.data || "{}");
             if (nachricht && nachricht.type === "bonlito:scan") kameraOeffnen();
+            // WKWebView kann nicht selbst drucken: Die Seite schickt den fertigen
+            // Aufsteller (HTML mit eingebetteten Styles) an den iOS-Druckdialog.
+            if (nachricht && nachricht.type === "bonlito:print" && typeof nachricht.html === "string") {
+              Print.printAsync({ html: nachricht.html }).catch(() => {});
+            }
           } catch {
             // Andere Nachrichten der Seite werden ignoriert.
           }
