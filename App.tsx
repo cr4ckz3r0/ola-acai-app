@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { File, Paths } from "expo-file-system";
 import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -193,6 +195,27 @@ function AppInhalt() {
     }
   }, []);
 
+  // CSV-Export: Die Seite schickt die fertige Datei (bonlito:share), wir legen
+  // sie im Cache ab und öffnen das iOS-Teilen-Menü (Files, Mail, AirDrop …).
+  // Ohne das würde WKWebView die CSV nur als Rohtext anzeigen.
+  const exportTeilen = useCallback(async (dateiname: string, mime: string, inhalt: string) => {
+    try {
+      const sauber = String(dateiname || "export.csv").replace(/[^A-Za-z0-9._-]/g, "_");
+      const datei = new File(Paths.cache, sauber.endsWith(".csv") ? sauber : `${sauber}.csv`);
+      datei.create({ overwrite: true });
+      await datei.write(inhalt);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(datei.uri, {
+          mimeType: mime || "text/csv",
+          UTI: "public.comma-separated-values-text",
+          dialogTitle: "CSV exportieren",
+        });
+      }
+    } catch {
+      // Teilen nicht verfügbar: Die Seite bleibt unverändert stehen.
+    }
+  }, []);
+
   const codeGescannt = useCallback((ergebnis: { data?: string }) => {
     if (scanFertig.current) return;
     scanFertig.current = true;
@@ -229,6 +252,10 @@ function AppInhalt() {
             // Aufsteller (HTML mit eingebetteten Styles) an den iOS-Druckdialog.
             if (nachricht && nachricht.type === "bonlito:print" && typeof nachricht.html === "string") {
               Print.printAsync({ html: nachricht.html }).catch(() => {});
+            }
+            // CSV-Export: Datei anlegen und iOS-Teilen-Menü öffnen.
+            if (nachricht && nachricht.type === "bonlito:share" && typeof nachricht.data === "string") {
+              void exportTeilen(nachricht.filename, nachricht.mime, nachricht.data);
             }
           } catch {
             // Andere Nachrichten der Seite werden ignoriert.
